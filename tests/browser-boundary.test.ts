@@ -17,8 +17,8 @@ describe("FrnlTS browser dependency boundary", () => {
     const version = manifest.dependencies?.["@dinilmusick/gutts"];
     // The trusted publisher advances compatible 2.x GutTS releases.
     // Protect the browser/server split without pinning the first 2.0.2.
-    expect(version).toMatch(/^\\^2\\.(?:[1-9]\\d*|0)\\.\\d+$/);
-    const parsed = /\\^2\\.(\\d+)\\.(\\d+)/.exec(version);
+    expect(version).toMatch(/^\^2\.\d+\.\d+$/);
+    const parsed = /^\^2\.(\d+)\.(\d+)$/.exec(version);
     expect(parsed).not.toBeNull();
     const minor = Number(parsed![1]), patch = Number(parsed![2]);
     expect(minor > 0 || patch >= 2).toBe(true);
