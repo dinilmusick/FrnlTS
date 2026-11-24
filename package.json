@@ -1,6 +1,6 @@
 {
   "name": "@ultrst-armada/frnlts",
-  "version": "0.5.29",
+  "version": "0.5.30",
   "private": false,
   "type": "module",
   "description": "FrnlTS semantic frontend runtime, validation tooling, and CLI for React applications; canonical authentication integration is supplied by GutTS.",
@@ -59,7 +59,7 @@
     "test:browser-build": "node scripts/test-browser-build.mjs"
   },
   "dependencies": {
-    "@dinilmusick/gutts": "^2.0.2",
+    "@dinilmusick/gutts": "^2.2.6",
     "typescript": "^5.7.3",
     "zod": "^3.25.0",
     "zustand": "^5.0.3"
