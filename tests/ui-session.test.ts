@@ -30,7 +30,7 @@ it('publishes a projected snapshot, invokes a registered event, and stops', asyn
       ? { id: 'action', revision: body.revision, componentId: 'menu', controlId: 'select', payload: 'tile' }
       : null });
   });
-  const session = startFrnlUiSession({ api, request, allowAction: () => true });
+  const session = startFrnlUiSession({ api, request, allowAction: () => true, approveAction: async () => true });
   try {
     await vi.advanceTimersByTimeAsync(2_000);
     expect(invoke).toHaveBeenCalledExactlyOnceWith('menu', 'select', 'tile');
@@ -87,7 +87,7 @@ it('preserves live UI visibility states while denying events on unmounted, hidde
       ? { id: 'blocked-command', revision: body.revision, componentId: 'unmounted', controlId: 'select' }
       : null });
   });
-  const session = startFrnlUiSession({ api, request, allowAction: () => true });
+  const session = startFrnlUiSession({ api, request, allowAction: () => true, approveAction: async () => true });
   try {
     await vi.advanceTimersByTimeAsync(2_000);
     const records = Object.fromEntries(received[0].snapshot.components.map(c => [c.id, c]));
@@ -103,4 +103,52 @@ it('preserves live UI visibility states while denying events on unmounted, hidde
     session.stop();
     vi.useRealTimers();
   }
+});
+
+it('denies remote action advertisement and execution without a real per-command approval host', async () => {
+  vi.useFakeTimers();
+  const invoke=vi.fn();
+  const api={inspect:()=>({
+    application:{id:'app'},
+    components:[{id:'menu',type:'tilesMenu',rendered:true,state:'idle',
+      presentation:{disabled:false,loading:false},realized:{mounted:true,visible:true},
+      controls:{select:{id:'select',kind:'event',available:true}}}],
+  }),invoke} as unknown as FrnlFrontendApi;
+  const snapshots:unknown[]=[];
+  const request=vi.fn<typeof fetch>(async(_url,init)=>{
+    if(init?.method==='DELETE')return new Response(null,{status:204});
+    const value=JSON.parse(String(init?.body));
+    snapshots.push(value.snapshot);
+    return Response.json({command:{id:'command',revision:value.revision,componentId:'menu',controlId:'select',payload:{sensitive:'yes'}}});
+  });
+  const session=startFrnlUiSession({api,request,allowAction:()=>true});
+  try{
+    await vi.advanceTimersByTimeAsync(2000);
+    expect((snapshots[0] as any).components[0].actions).toEqual([]);
+    expect(invoke).not.toHaveBeenCalled();
+  }finally{session.stop();vi.useRealTimers();}
+});
+
+it('revalidates the live UI revision after human approval and denies stale commands',async()=>{
+  vi.useFakeTimers();
+  const invoke=vi.fn();
+  let state='idle';
+  const api={inspect:()=>({
+    application:{id:'app'},
+    components:[{id:'menu',type:'tilesMenu',rendered:true,state,
+      presentation:{disabled:false,loading:false},realized:{mounted:true,visible:true},
+      controls:{select:{id:'select',kind:'event',available:true}}}],
+  }),invoke} as unknown as FrnlFrontendApi;
+  const approveAction=vi.fn(async()=>{state='changed';return true});
+  const request=vi.fn<typeof fetch>(async(_url,init)=>{
+    if(init?.method==='DELETE')return new Response(null,{status:204});
+    const value=JSON.parse(String(init?.body));
+    return Response.json({command:{id:'command',revision:value.revision,componentId:'menu',controlId:'select'}});
+  });
+  const session=startFrnlUiSession({api,request,allowAction:()=>true,approveAction});
+  try{
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(approveAction).toHaveBeenCalled();
+    expect(invoke).not.toHaveBeenCalled();
+  }finally{session.stop();vi.useRealTimers();}
 });
