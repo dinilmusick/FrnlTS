@@ -6,10 +6,12 @@ export type FrnlUiSessionOptions = {
   endpoint?: string;
   describe?: (component: FrnlComponentSnapshot) => unknown;
   allowAction?: (component: FrnlComponentSnapshot, action: string) => boolean;
+  /** Mandatory explicit host/user approval before a queued remote UI command executes. */
+  approveAction?: (command: Readonly<FrnlUiSessionCommand>, signal: AbortSignal) => Promise<boolean> | boolean;
   onError?: (error: unknown) => void;
 };
 
-type Command = { id: string; revision: string; componentId: string; controlId: string; payload?: unknown };
+export type FrnlUiSessionCommand = { readonly id: string; readonly revision: string; readonly componentId: string; readonly controlId: string; readonly payload?: unknown };
 type Completion = { id: string; status: 'succeeded' | 'failed' };
 
 function summarize(options: FrnlUiSessionOptions) {
@@ -25,7 +27,7 @@ function summarize(options: FrnlUiSessionOptions) {
       presentation: component.presentation,
       realized: component.realized,
       details: options.describe?.(component),
-      actions: component.realized.mounted && component.realized.visible && !component.presentation.disabled && !component.presentation.loading
+      actions: options.approveAction && component.realized.mounted && component.realized.visible && !component.presentation.disabled && !component.presentation.loading
         ? Object.values(component.controls)
           .filter(control => control.kind === 'event' && control.available &&
             options.allowAction?.(component, control.id))
@@ -63,16 +65,28 @@ export function startFrnlUiSession(options: FrnlUiSessionOptions) {
         signal: abort.signal,
       });
       if (!response.ok) throw new Error('UI session sync failed: ' + response.status);
-      const result = await response.json() as { command: Command | null };
+      const result = await response.json() as { command: FrnlUiSessionCommand | null };
       completion = undefined;
       if (!abort.signal.aborted && result.command) {
         const { id, componentId, controlId, payload } = result.command;
         completion = { id, status: 'failed' };
         const current = summarize(options);
         if (result.command.revision === revision && JSON.stringify(current) === serialized &&
-          current.components.find(component => component.id === componentId)?.actions.includes(controlId)) {
-          await options.api.invoke(componentId, controlId, payload);
-          completion = { id, status: 'succeeded' };
+          current.components.find(component => component.id === componentId)?.actions.includes(controlId) &&
+          options.approveAction) {
+          // Approval is for the exact immutable queued revision and payload.
+          // A paused dialog can outlive the login/window; abort and recheck
+          // the live rendered controls after the awaited human decision.
+          const approvedCommand: FrnlUiSessionCommand = Object.freeze({
+            id, revision: result.command.revision, componentId, controlId,
+            payload: payload === undefined ? undefined : JSON.parse(JSON.stringify(payload)) as unknown,
+          });
+          const approved = await options.approveAction(approvedCommand, abort.signal);
+          if (approved === true && !abort.signal.aborted && result.command.revision === revision &&
+              JSON.stringify(summarize(options)) === serialized) {
+            await options.api.invoke(componentId, controlId, approvedCommand.payload);
+            completion = { id, status: 'succeeded' };
+          }
         }
       }
     } catch (error) {
