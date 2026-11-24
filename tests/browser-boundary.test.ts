@@ -14,7 +14,14 @@ describe("FrnlTS browser dependency boundary", () => {
 
   it("declares GutTS 2.x, which contains the explicit browser/server split", () => {
     const manifest = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
-    expect(manifest.dependencies?.["@dinilmusick/gutts"]).toBe("^2.0.2");
+    const version = manifest.dependencies?.["@dinilmusick/gutts"];
+    // The trusted publisher advances compatible 2.x GutTS releases.
+    // Protect the browser/server split without pinning the first 2.0.2.
+    expect(version).toMatch(/^\^2\.\d+\.\d+$/);
+    const parsed = /^\^2\.(\d+)\.(\d+)$/.exec(version);
+    expect(parsed).not.toBeNull();
+    const minor = Number(parsed![1]), patch = Number(parsed![2]);
+    expect(minor > 0 || patch >= 2).toBe(true);
   });
 
   it("keeps the built public root free of server-only dependency references", () => {
