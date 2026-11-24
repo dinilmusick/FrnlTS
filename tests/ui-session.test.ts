@@ -140,10 +140,13 @@ it('revalidates the live UI revision after human approval and denies stale comma
       controls:{select:{id:'select',kind:'event',available:true}}}],
   }),invoke} as unknown as FrnlFrontendApi;
   const approveAction=vi.fn(async()=>{state='changed';return true});
+  let firstCommand=true;
   const request=vi.fn<typeof fetch>(async(_url,init)=>{
     if(init?.method==='DELETE')return new Response(null,{status:204});
     const value=JSON.parse(String(init?.body));
-    return Response.json({command:{id:'command',revision:value.revision,componentId:'menu',controlId:'select'}});
+    const command=firstCommand ? {id:'command',revision:value.revision,componentId:'menu',controlId:'select'} : null;
+    firstCommand=false;
+    return Response.json({command});
   });
   const session=startFrnlUiSession({api,request,allowAction:()=>true,approveAction});
   try{
