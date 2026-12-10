@@ -19,37 +19,23 @@ jobs:
         with:
           node-version: 22
 
-      - name: Install pnpm
-        uses: pnpm/action-setup@v4
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
         with:
-          version: 10.33.0
-          run_install: false
-
-      - name: Get pnpm store directory
-        shell: bash
-        run: |
-          echo "STORE_PATH=$(pnpm store path --silent)" >> $GITHUB_ENV
-
-      - name: Setup pnpm cache
-        uses: actions/cache@v4
-        with:
-          path: ${{ env.STORE_PATH }}
-          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-pnpm-store-
+          bun-version: "1.2.15"
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: bun install --frozen-lockfile
 
       # Workspace packages expose dist/ entry points used by typechecking and tests.
       - name: Build packages
-        run: pnpm -r build && pnpm build
+        run: bun run build
 
       - name: Typecheck
-        run: pnpm typecheck
+        run: bun run typecheck
 
       - name: Run Vitest Suite
-        run: pnpm test
+        run: bun run test
 
       - name: Dry-run package pack
         run: npm pack --dry-run
@@ -57,7 +43,7 @@ jobs:
       - name: Package Smoke Test
         run: |
           PACK_DIR=$(mktemp -d)
-          pnpm pack --pack-destination "$PACK_DIR"
+          npm pack --pack-destination "$PACK_DIR"
           TARBALL=$(find "$PACK_DIR" -maxdepth 1 -type f -name '*.tgz' -print -quit)
           test -n "$TARBALL"
           TEMP_DIR=$(mktemp -d)

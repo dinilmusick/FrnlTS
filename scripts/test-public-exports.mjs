@@ -58,16 +58,11 @@ if (pkg.name === '@ultrst-armada/frnlts') {
   assert.equal(pkg.devDependencies?.typescript, undefined,
     'TypeScript must have one canonical root dependency declaration');
 
-  const lockfile = fs.readFileSync(path.join(root, 'pnpm-lock.yaml'), 'utf8');
-  const importerStart = lockfile.indexOf('  .:');
-  const importerEnd = lockfile.indexOf('  packages/cli:', importerStart);
-  assert.ok(importerStart >= 0 && importerEnd > importerStart, 'Root pnpm importer must exist');
-  const rootImporter = lockfile.slice(importerStart, importerEnd);
-  const [production, development = ''] = rootImporter.split('    devDependencies:');
-  assert.match(production, /^      typescript:/m,
+  const lockfile = fs.readFileSync(path.join(root, 'bun.lock'), 'utf8');
+  const rootMatch = lockfile.match(/"":\s*\{[\s\S]*?\n\s{4}\},/);
+  assert.ok(rootMatch, 'Root bun.lock workspace entry must exist');
+  assert.match(rootMatch[0], /"dependencies":\s*\{[\s\S]*?"typescript":/,
     'Root lockfile must install TypeScript for the public /validate runtime entry point');
-  assert.doesNotMatch(development, /^      typescript:/m,
-    'TypeScript must not be redundantly declared as a root development dependency');
 }
 if (pkg.name === '@dinilmusick/gutts') {
   const higherLevel = Object.keys({ ...pkg.dependencies, ...pkg.optionalDependencies, ...pkg.peerDependencies })

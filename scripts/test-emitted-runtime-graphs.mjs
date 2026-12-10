@@ -44,7 +44,7 @@ function resolveLocal(fromFile, specifier) {
 
 function inspectEntry(label, relativeEntry) {
   const entry = path.resolve(root, relativeEntry);
-  assert.ok(fs.existsSync(entry), `Build output missing for ${label}: ${relativeEntry}; run pnpm build first`);
+  assert.ok(fs.existsSync(entry), `Build output missing for ${label}: ${relativeEntry}; run bun run build first`);
   const visited = new Set();
   const pending = [entry];
   const external = new Set();
