@@ -11,8 +11,8 @@ const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'frnlts-browser-build-'));
 const outDir = path.join(temp, 'dist');
 
 try {
-  execFileSync('pnpm', [
-    'exec', 'tsup',
+  execFileSync('bunx', [
+    'tsup',
     'src/react/index.ts',
     '--format', 'esm',
     '--platform', 'browser',

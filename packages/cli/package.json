@@ -19,7 +19,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@ultrst-armada/frnlts": "workspace:*",
+    "@ultrst-armada/frnlts": "file:../..",
     "@ultrst-armada/frnlts-validate": "workspace:*"
   },
   "devDependencies": {
